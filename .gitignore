@@ -1,0 +1,94 @@
+# Рабочая область агентов (.agent/) намеренно НЕ игнорируется: план, разбор шагов и карточки
+# нужны в репозитории. Исключения внутри неё снимаются в конце файла.
+
+# Секреты и локальные настройки (никогда не коммитятся)
+*.env
+.env
+*.local
+secrets/
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+credentials*
+*.dump
+*.sql.gz
+pgdata/
+
+# --- Android / Gradle (android-app/) ---
+.gradle/
+build/
+*/build/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+# кэш и артефакты инструментов
+.kotlin/
+release-*/
+
+# --- Go (server/) ---
+server/bin/
+server/dist/
+*.test
+*.out
+coverage.*
+vendor/
+
+# --- .NET (desktop/) ---
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+TestResults/
+artifacts/
+*.nupkg
+BenchmarkDotNet.Artifacts/
+publish/
+
+# --- ИДЕ, ОС и локальные настройки инструментов ---
+# .serena/ — рабочее состояние Serena (кэш языкового сервера, memories, project.local.yml): привязано
+# к машине и набору инструментов, а не к продукту. Во всех проектах владельца игнорируется.
+.serena/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Логи, временное, устройства ---
+*.log
+tmp/
+temp/
+*.tmp
+adb-*
+screenshot*.png
+screen-*.png
+*.hprof
+
+# --- Данные только для локального запуска (не боевые дампы в репозиторий) ---
+fixtures/local/
+testdata/local/
+*.sqlite
+*.db
+*.db-journal
+
+# .agent/ намеренно В РЕПОЗИТОРИИ: план, разборы шагов, отчёты аудита — часть истории проекта
+# (решение владельца, 2026-12-08). Исключение — тяжёлые и машинно-зависимые артефакты:
+!.agent/
+!.agent/**
+.agent/device/
+.agent/tmp/
+
+# .pi/skills/** — часть репозитория (скилл работы с телефоном = инструмент проекта).
+# Машинно-специфичных значений в нём быть не должно: серийник устройства, пути к adb,
+# токены — только в окружении или в .agent/device/ (игнорируется).
+# Проверка: grep -rE '316c01b4|/home/[a-z]+/Android|C:\\\\Users' .pi/ → пусто.

@@ -1,0 +1,32 @@
+# Линии переводим принудительно: сборка идёт и из Windows, и из контейнера на tibuntu,
+# а «изменилось только окончание строки» в диффе маскирует реальные правки.
+* text=auto eol=lf
+
+# Shell-скрипты выполняются и на Windows (git-bash), и на Linux — только LF,
+# иначе `tools/gate.sh` получает `$'\r': command not found`.
+*.sh text eol=lf
+
+# gradlew.bat обязан оставаться на CRLF — cmd.exe иначе спотыкается.
+*.bat text eol=crlf
+
+# Бинарное не нормализуем и не пытаемся диффить.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.jar binary
+*.aar binary
+*.apk binary
+*.aab binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.keystore binary
+*.jks binary
+*.db binary
+*.sqlite binary
+*.pdf binary
+*.gz binary
+*.zip binary
