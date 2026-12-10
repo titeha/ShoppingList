@@ -27,15 +27,62 @@
 DI-фреймворки, навигация — они появляются в своих карточках; `fallbackToDestructiveMigration`; любой
 бизнес-код «на будущее»; `git push`.
 
+## Входные данные окружения (проверено архитектором 2026-12-09, ставить ничего не нужно)
+
+Машина сборки — **Ti-Main** (Windows 11), не tibuntu. Всё перечисленное проверено командами, вывод в конце раздела.
+
+| Компонент | Факт |
+|---|---|
+| JDK | `C:\Program Files\Android\Android Studio\jbr` → `openjdk 25.0.3`, `JAVA_HOME` выставлен |
+| SDK | `ANDROID_HOME` = `ANDROID_SDK_ROOT` = `C:\Android\Sdk` |
+| Платформы | `platforms/android-36`, `platforms/android-37.0` |
+| Build-tools | `35.0.0`, `36.0.0`, `37.0.0`; `cmdline-tools/latest`; лицензии на месте |
+| Gradle CLI | **не установлен** — это норма, собирается только через `./gradlew` |
+| Gradle distribution | `~/.gradle/wrapper/dists/gradle-9.3.1-bin` уже скачан → wrapper на `gradle-9.3.1` ничего нового не качает |
+| Кэш артефактов | `~/.gradle` = 1.9 ГБ; есть AGP `8.13.0`, Kotlin `2.2.20`, KSP `2.2.20-2.0.2`, core-ktx `1.17.0`, activity-compose `1.11.0`, lifecycle `2.9.4`, compose-bom `2025.09.01`, junit `4.13.2` |
+| Сеть | `repo.maven.apache.org` → 200, `dl.google.com/.../compose-bom/maven-metadata.xml` → 200 (докачать недостающее можно, версии от этого не «плывут»: они зафиксированы) |
+| adb | есть (winget platform-tools), `adb devices` → **пусто**, устройство появится позже |
+| git | репозиторий инициализирован, ветка `main`, identity `titeha`, коммит `3bc8a0a`; `git push` исполнителю запрещён |
+
+**Зафиксированные архитектором значения (не выбирать самому):** `minSdk 26`, `compileSdk 36`, `targetSdk 36`,
+AGP `8.13.0`, Kotlin `2.2.20`, compose compiler plugin `2.2.20`, Gradle `9.3.1`, `JavaVersion.VERSION_21` /
+`JvmTarget.JVM_21`, compose BOM `2025.09.01`, junit `4.13.2`.
+Причина `compileSdk 36`, а не `37`: AGP `8.13.0` сертифицирован до 36, на 37 он даёт предупреждение
+«compileSdk новее поддерживаемого», а у нас предупреждения приравнены к ошибкам. Переход на 37 — отдельный
+шаг с ADR, когда появится AGP, который его поддерживает.
+
+Эталон для сверки структуры проекта (не копировать слепо, там другое приложение):
+`W:/Projects/Android/ShiftAlarm` — тот же Gradle 9.3.1, тот же AGP, компилируется на этой машине.
+`gradle-wrapper.jar` берётся оттуда (Gradle CLI нет): размер `59203` байта,
+`sha256 = e996d452d2645e70c01c11143ca2d3742734a28da2bf61f25c82bdc288c9e637`. Скопированный jar обязан
+совпадать по хэшу; jar в репозиторий входит осознанно — это стандартная часть wrapper, а не «зависимость».
+
+`GRADLE_USER_HOME` для проверки чистого клона задавать **без кириллицы** (например `C:\gradle-home-shoppinglist`):
+домашний путь `C:\Users\Артемий` работает для обычной сборки (ShiftAlarm собирается), но часть тулинга на
+нелатинских путях спотыкается, и искать эту проблему на этапе приёмки незачем.
+
+Вывод проверяющих команд (фрагмент):
+
+```
+$ java -version            # через JAVA_HOME JBR → openjdk version "25.0.3" 2026-04-21
+$ ls C:/Android/Sdk        # build-tools cmdline-tools emulator fonts licenses platform-tools platforms sources
+$ ls C:/Android/Sdk/platforms        # android-36  android-37.0
+$ ls C:/Android/Sdk/build-tools      # 35.0.0  36.0.0  37.0.0
+$ ls ~/.gradle/wrapper/dists         # gradle-9.3.1-bin
+$ adb devices                        # List of devices attached  (пусто)
+```
+
 ## Микрошаг S1-a — Каркас Android-проекта
 
 **Задание:**
 
 1. Один модуль `app`, пакет и `applicationId` — `ru.titeha.shoppinglist`, Kotlin, Jetpack Compose + Material 3.
-   `minSdk 26`; `compileSdk`/`targetSdk` — **точные числа**, выбранные один раз и зафиксированные в
-   `gradle/libs.versions.toml` и `docs/TOOLCHAIN.md`. Формулировка «самый свежий стабильный» не является
-   версией: платформа и build-tools ставятся предусловием **P2 (человек)**, а в `docs/TOOLCHAIN.md`
-   переносится вывод `sdkmanager --list_installed`. Сборка не должна ничего докачивать `sdkmanager`-ом.
+   `minSdk 26`; `compileSdk`/`targetSdk` — **точные числа из раздела «Входные данные окружения»** (36/36),
+   зафиксированные в `gradle/libs.versions.toml` и `docs/TOOLCHAIN.md`. Формулировка «самый свежий стабильный»
+   не является версией. Платформа и build-tools уже стоят (P2 закрыт); в `docs/TOOLCHAIN.md` переносится вывод
+   `sdkmanager --list_installed` (команда: `cmd //c "C:\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat" --list_installed`
+   с `JAVA_HOME` от Android Studio JBR; утилита печатает предупреждение про deprecated — это не ошибка сборки).
+   Сборка не должна ничего докачивать `sdkmanager`-ом.
 2. Все версии — только через `gradle/libs.versions.toml`. Диапазоны (`+`, `latest`) запрещены; у Compose BOM
    версия указывается явно (BOM без версии = неявный `latest`).
 3. Манифест: `android:allowBackup="false"` **осознанно** (финансовые данные семьи не уезжают в Google Drive

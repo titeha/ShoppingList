@@ -13,11 +13,16 @@
 
 | # | Что | Статус |
 |---|---|---|
-| P1 | `git init` в `W:/Projects/products/ShoppingList`, первая настройка имени/email, `.gitignore` в первом коммите | pending |
-| P2 | Android SDK + JDK + Gradle на Ti-Main (или подтверждение, где собирается). Именно **платформа**
-      `platforms/android-<N>` и **build-tools** нужной версии, а не только `platform-tools`: свериться с
-      `sdkmanager --list_installed` после установки и перенести вывод в `docs/TOOLCHAIN.md` | pending |
-| P3 | Тестовое устройство подключено по adb, `adb devices` показывает serial | pending |
+| P1 | `git init` в `W:/Projects/products/ShoppingList`, первая настройка имени/email, `.gitignore` в первом коммите | completed 2026-12-09: `git init -b main`, коммит `3bc8a0a` (21 файл, только текст), identity `titeha`, рабочее дерево чистое; remote подключаешь ты |
+| P2 | Android SDK + JDK + Gradle на Ti-Main. Именно **платформа** `platforms/android-<N>` и **build-tools**,
+      а не только `platform-tools`: вывод `sdkmanager --list_installed` перенести в `docs/TOOLCHAIN.md`
+      (микрошаг S1-a) | completed 2026-12-09: ничего ставить не нужно — `C:\Android\Sdk`:
+      `platforms/android-36`, `build-tools/36.0.0`, `cmdline-tools/latest`, лицензии на месте;
+      JDK 25 (JBR Android Studio), Gradle 9.3.1 и AGP 8.13.0 уже в кэше `~/.gradle` (следы ShiftAlarm).
+      Полный вывод — во входных данных карточки `M0-S1-skeleton.md` |
+| P3 | Тестовое устройство подключено по adb, `adb devices` показывает serial | blocked: пользователь не дома.
+      `adb devices` → пусто (проверено 2026-12-09). Блокирует только S1-c и скриншотные проверки; S1-a, S1-b,
+      S2 и тесты ViewModel выполняются без устройства |
 | P4 | Калибровка моделей (E1–E3 из `docs/EXECUTION.md` §3) — до неё исполнителю только класс S, ревью руками архитектора | pending |
 | P5 | Внешний аудит принят/разобран (`docs/AUDIT_REQUEST.md`, отчёт в `.agent/audits/`) | completed |
 
@@ -33,7 +38,7 @@
 |---|---|---|---|---|---|---|
 | S1-a | Каркас Android-проекта, нуль предупреждений, фиксация инструментов | `M0-S1-skeleton.md` | P1,P2 | S | pending | `./gradlew :app:assembleDebug` → APK, предупреждений 0 |
 | S1-b | Гейт `tools/gate.sh` + **самопроверка** `tools/gate-selftest.sh` | `M0-S1-skeleton.md` | S1-a | S | pending | `gate-selftest.sh` → 0: гейт краснеет на падающем тесте, на нуле тестов, на предупреждении и на подменённом вызове тестов |
-| S1-c | Скилл устройства (перенос из ShiftAlarm) | `M0-S1-skeleton.md` | S1-a,P3 | S | pending | install + launch + скриншот; пустой список устройств = стоп |
+| S1-c | Скилл устройства (перенос из ShiftAlarm) | `M0-S1-skeleton.md` | S1-a,P3 | S | blocked: P3 (нет устройства) | install + launch + скриншот; пустой список устройств = стоп |
 | S2-a | Схема Room v1 (`list`, `list_item`) + миграция + экспорт схемы | `M0-S2-schema.md` | S1-b | S | pending | тест миграции пусто→v1, файл схемы в репозитории |
 | S2-b | `Clock` + репозиторий: состояния отметки, `bought_qty`, порядок, мягкое удаление | `M0-S2-schema.md` | S2-a | M | pending | тесты репозитория на границах (см. карточку) |
 | S3-a | Экраны: список списков, создание/переименование/удаление | `M0-S3-screens.md` | S2-b | S | pending | тесты ViewModel + скриншоты с устройства |
