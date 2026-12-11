@@ -28,7 +28,7 @@ fun ShoppingListScreen(versionName: String, isDebug: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = stringResource(R.string.home_title),
+            text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineLarge,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
