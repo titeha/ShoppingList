@@ -1,5 +1,6 @@
 package ru.titeha.shoppinglist
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,9 +11,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val p = applicationInfo.packageName
+        val ai = applicationInfo
         setContent {
-            ShoppingListScreen(versionName = p, isDebug = false)
+            ShoppingListScreen(
+                versionName = ai.packageName,
+                isDebug = (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+            )
         }
     }
 }
