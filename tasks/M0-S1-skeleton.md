@@ -217,8 +217,64 @@ $ adb devices                        # List of devices attached  (пусто)
 
 ## Результат (заполняет исполнитель)
 
-- Дифф:
-- Команды и вывод (включая четыре проверки ложной зелёности и «было красно»):
+- Дифф (5 файлов, все из «Можно трогать»):
+  - `android-app/app/build.gradle.kts` — `buildFeatures { buildConfig = true }` (внутри уже был `compose = true`);
+  - `android-app/app/src/main/java/ru/titeha/shoppinglist/MainActivity.kt` — `versionName = BuildConfig.VERSION_NAME`
+    (вместо `ai.packageName`); `BuildConfig` в том же пакете, импорт не нужен;
+  - `android-app/app/src/test/java/ru/titeha/shoppinglist/BuildConfigContractTest.kt` — **новый** тест (JUnit4,
+    без Robolectric и новых зависимостей): `versionNameIsRealVersion` + `versionNameIsNotPackageName`;
+  - `tasks/INDEX.md` — обновлё строка `S1-a` (см. отдельный коммент); «Результат» карточки сюда не дублирую;
+  - `tasks/M0-S1-skeleton.md` — этот раздел «Результат» (был пуст).
+- Команды и вывод.
+  Окружение (Linux, ti-kubuntu): `ANDROID_HOME=$HOME/Android/Sdk`, JDK 21 через
+  `~/.gradle/gradle.properties` (`org.gradle.java.installations.paths`), Gradle 9.3.1, AGP 8.13.0.
+
+  «Было красно» — первый запуск **только что добавленного теста, до любых правок**:
+  ```
+  > Task :app:compileDebugUnitTestKotlin FAILED
+  e: .../BuildConfigContractTest.kt:17:31 Unresolved reference 'BuildConfig'.
+  e: .../BuildConfigContractTest.kt:23:25 Unresolved reference 'BuildConfig'.
+  e: .../BuildConfigContractTest.kt:23:53 Unresolved reference 'BuildConfig'.
+
+  FAILURE: Build failed with an exception.
+  * What went wrong:
+  Execution failed for task ':app:compileDebugUnitTestKotlin'.
+     > Compilation error. See log for more details
+
+  BUILD FAILED in 17s
+  22 actionable tasks: 22 executed
+  ```
+  (в коммите этот же кусок приведён дословно; пути в нём сокращены для читаемости, суть дословна).
+
+  После правок (сборка + тесты):
+  ```
+  $ ./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
+  > Task :app:compileDebugUnitTestKotlin
+  > Task :app:testDebugUnitTest
+  > Task :app:assembleDebug
+  BUILD SUCCESSFUL in 17s
+  45 actionable tasks: 27 executed, 18 up-to-date
+  $ grep -c 'warning:' <лог>   # -> 0
+  ```
+  Чистая сборка с нуля (`./gradlew clean :app:assembleDebug :app:testDebugUnitTest`) → `BUILD SUCCESSFUL`,
+  `warning:` = 0. `BuildConfig.java` сгенерирован:
+  `VERSION_NAME = "1.0.0"`, `APPLICATION_ID = "ru.titeha.shoppinglist"` (различаются → тесты проходят).
+  Итог тестов (XML `app/build/test-results/testDebugUnitTest/*.xml`):
+  `BuildInfoTest` tests=2 failures=0 errors=0; `BuildConfigContractTest` tests=2 failures=0 errors=0.
+  APK на месте: `app/build/outputs/apk/debug/app-debug.apk` (10 МБ), в git не индексируется.
+
 - Сознательно не сделано:
+  - Не трогал версии/зависимости/плагины/`libs.versions.toml`/`settings.gradle.kts`/`shared/**` — всё запрещено карточкой;
+  - Не добавлял новые зависимости (тест — чистый JUnit4, уже был в кэше); запись в `docs/DEPENDENCIES.md` не нужна;
+  - Не запускал `gate.sh`/`lint` — это микрошаг S1-b, не в скопе этой карточки;
+  - Не ставил статус `done`/`accepted` в `INDEX.md` (ждёт ревью архитектора); не делал `git push/--amend/rebase`;
+  - Не проверял на устройстве (P3 blocked — нет adb-устройства); проверка — юнит-тесты + сборка.
 - Расхождения карточки с реальностью / находки:
+  - В `EXECUTOR.md` написано «AGP 9 по умолчанию выключил BuildConfig», на деле в проекте AGP **8.13.0**.
+    Эмпирически: `BuildConfig` не генерировался (`Unresolved reference` до правки) → генерация реально выключена
+    и включение `buildConfig = true` необходимо. Формулировка в карточке про «AGP 9» неточна, на результат не влияет.
+  - В чек-листе проверок карточки «3 теста: BuildInfoTest 2 + BuildConfigContractTest 1», но в новом тесте 2 метода
+    (два разных контракта: настоящая версия и защита от подмены). Итого 4 зелёных теста — больше заявленного.
 - Вопросы:
+  - `EXECUTION.md §1.1`: журнал исполнения ждёт от пользователя подтверждения ролей/даты приёмки (см. `INDEX.md`).
+  - Сменить формулировку «AGP 9» на фактическую в `EXECUTOR.md` или оставить как есть?

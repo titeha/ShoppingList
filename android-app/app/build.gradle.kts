@@ -26,6 +26,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BuildConfig выключен по умолчанию (AGP): генерируем для versionName на экране.
+        buildConfig = true
     }
 
     compileOptions {

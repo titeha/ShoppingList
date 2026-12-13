@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         val ai = applicationInfo
         setContent {
             ShoppingListScreen(
-                versionName = ai.packageName,
+                versionName = BuildConfig.VERSION_NAME,
                 isDebug = (ai.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0,
             )
         }
