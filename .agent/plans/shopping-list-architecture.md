@@ -1047,3 +1047,36 @@ tibuntu для этих моделей не годится (Q6600 без AVX).
 - Следствия: установка `platforms/android-36` (sdkmanager, с команды пользователя) — вход в полноценную
   сборку на Linux; `docs/TOOLCHAIN.md` переписать под две машины — вход в S1-b, отдельной карточки нет;
   вопрос «какой машиной ставить APK на телефон / перенос debug-keystore» — решить до S1-c.
+
+### 2026-12-13 (окружение Linux) — собрано и проверено чистой сборкой
+
+- По команде пользователя «ставь чего не хватает» на ti-kubuntu установлено (каждый артефакт с сверкой
+  чек-суммы с официального манифеста до распаковки):
+  - `cmdline-tools/latest` — сборка 17093898, sha1 `004febf4fc1c08a429c3a8bb9811ce5b48c69652`
+    (из `repository2-3.xml`), sha256 `c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3`, размер
+    172 115 615 Б — совпало; источник `dl.google.com`;
+  - `platforms/android-36` (Pkg.Revision 2, `platform-36_r02.zip`) через sdkmanager;
+  - Temurin JDK `21.0.13.1+2` в `~/jdks`, sha256 `bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e`
+    (сверено с api.adoptium.net) — `java -version` OK. apt требует пароль — JDK поставлен в home, а не в систему.
+  - `~/.gradle/gradle.properties`: `org.gradle.java.installations.paths=~/jdks/jdk-21.0.13.1+2` (уровень
+    пользователя, репозиторий не тронут). `~/.bashrc`: `ANDROID_HOME=~/Android/Sdk` + PATH platform-tools.
+- Проверка окружения: чистый клон `git clone file://… /tmp/s1a-verify` на `2c4bd1d`.
+  Первый прогон `:app:assembleDebug :app:testDebugUnitTest` → APK собрался (10 298 815 Б), но
+  `testDebugUnitTest` упал на TLS-сбросе при скачивании `junit:junit:4.13.2` с Maven Central
+  (временный сетевой сбой; `curl -I …/junit-4.13.2.pom` после — HTTP 200). Повтор → **BUILD SUCCESSFUL**,
+  BuildInfoTest `tests=2 failures=0 errors=0`; `grep -c 'warning:'` по полному логу → **0**. Окружение
+  Linux пригодно для сборок S1-a. Остаточный риск: `jvmToolchain(21)` на третьей машине/чистом
+  `GRADLE_USER_HOME` потребует тот же JDK 21 — вход в S1-b (гипотеза критика 6).
+
+### 2026-12-13 (модели) — наблюдения оператора (вход в P4) и запуск раунда S1-a iter2
+
+- Пользователь дал роли/модели (все локальные): исполнитель Ornith-1.5-35B-A3B (раунд 1 был 9B),
+  ревьюер GLM-4.7-Flash, критик DeepSeek-v4-Flash. Внесено в Журнал `tasks/INDEX.md`; семейства
+  ornith/glm/deepseek различаются (EXECUTION §1.1). `glm` добавлен в перечень семейств.
+- Наблюдения оператора записаны в EXECUTION §3.2 (не замена калибровке E1–E3): 9B — быстрая на малых
+  задачах; 35B — основная лошадка, но иногда портит русские слова (митигация: промежуточные отчёты
+  ролей для архитектора — на английском); 122B — тяжёлая, для высокого риска/вариативности; GLM —
+  кодер, слаб в инструментах → только ревью. П4 остаётся `pending`.
+- Запущен раунд S1-a iter2: карточки `.agent/rounds/S1-a-iter2/{EXECUTOR,REVIEWER,CRITIC}.md`;
+  HANDOFF переписан под возврат архитектора. Ожидаем: коммит `app: versionName из BuildConfig`,
+  два отчёта в `.agent/audits/` (*-s1a-iter2-review.md, *-s1a-iter2-critique.md).
