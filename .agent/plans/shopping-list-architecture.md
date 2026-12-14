@@ -1080,3 +1080,44 @@ tibuntu для этих моделей не годится (Q6600 без AVX).
 - Запущен раунд S1-a iter2: карточки `.agent/rounds/S1-a-iter2/{EXECUTOR,REVIEWER,CRITIC}.md`;
   HANDOFF переписан под возврат архитектора. Ожидаем: коммит `app: versionName из BuildConfig`,
   два отчёта в `.agent/audits/` (*-s1a-iter2-review.md, *-s1a-iter2-critique.md).
+
+### 2026-12-14 (приёмка) — S1a принято (итерация 2, коммит 10e04da); раунд закрыт
+
+- Приёмку вёл архитектор на **Ti-Main (Windows 11)**. Раунд iter2: исполнитель Ornith-1.5-35B-A3B
+  (ornith); ревьюер GLM-4.7-Flash (glm) — `audits/2026-12-13-s1a-iter2-review.md`, 8/8 чек-лист,
+  2 минора, 0 блокёров; критик DeepSeek-v4-Flash (deepseek) — `audits/2026-12-14-s1a-iter2-critique.md`
+  (отчёт на английском, «Model: ... (family: ...)» присутствует), вердикт «no blocker».
+  Отчёты закоммичены архитектором вместе с приёмкой.
+- Проверки приёмки (Ti-Main, дословные результаты):
+  1. `git show --stat 10e04da` — ровно 5 файлов (build.gradle.kts +2, MainActivity.kt 2±,
+     BuildConfigContractTest.kt новый +25, INDEX, карточка);
+  2. `grep -n 'versionName' .../MainActivity.kt` → `17: versionName = BuildConfig.VERSION_NAME,`;
+     `grep -n 'buildConfig' app/build.gradle.kts` → `30: buildConfig = true`;
+  3. чистая сборка на Windows (`JAVA_HOME` = `~/.gradle/jdks/eclipse_adoptium-21-amd64-windows.2`,
+     `./gradlew.bat clean :app:assembleDebug :app:testDebugUnitTest --console=plain`) →
+     `BUILD SUCCESSFUL in 14s`, `46 actionable tasks: 46 executed`; XML: BuildInfoTest tests=2,
+     BuildConfigContractTest tests=2, failures=0, errors=0 (итого 4, не 3 — чек-лист устарел, учтено);
+     `grep -c 'warning:'` → 0 (без учёта регистра 2 — Gradle-депрекейшн текст, не компилятор);
+  4. бейдж свежего Windows APK: aapt2 36.0.0 → `versionName='1.0.0'`;
+  5. UTF-8 кириллица-греп по `android-app/app/src` → пусто;
+  6. «Результат» карточки заполнен, verbatim «было красно» (Unresolved reference 'BuildConfig') на месте.
+- Разбор миноров (никто не блокирует):
+  - ревьюер-1: бриф EXECUTOR.md содержит «AGP 9 по умолчанию выключил BuildConfig» — факт: AGP 8.13.0
+    (в 8.0 выключен по умолчанию). Файл раунда — история, не правим; расхождение сам исполнитель
+    зафиксировал в карточке;
+  - ревьюер-2: «3 теста» в чек-листе → фактически 4 — исправлено в строке INDEX при приёмке;
+  - критик-A: «warning: = 0» понимать как «ноль предупреждений **компилятора Kotlin**»; JVM/Gradle
+    `WARNING:` вне охвата `allWarningsAsErrors`. Спецификация гейта S1-b это уже учитывает — подтвердить
+    в EXECUTOR-карточке S1-b;
+  - критик-B: охват `allWarningsAsErrors` (Kotlin-источники) — корректен, действий нет;
+  - критик-C: нет теста на проводку `MainActivity` → экран. Привязка константы покрыта контрактом;
+    рендер экрана — проверка S1-c (P3). Robolectric не добавляем (нет второго потребителя);
+  - остаточный риск критика (JDK 21 toolchain на чистом `GRADLE_USER_HOME`) — подтверждён фактом Ti-Main:
+    в PATH Windows **нет `java` вообще**, приёмочный прогон требовал явного `JAVA_HOME` на Temurin 21 из
+    `~/.gradle/jdks`; `ANDROID_HOME=C:\Android\Sdk` (build-tools 35/36/37). Вход в S1-b (гипотеза 6).
+- Решение: **S1-a → accepted**, дата приёмки 2026-12-14 в Журнале исполнения.
+- Следующий шаг — **S1-b** (`tools/gate.sh` + `tools/gate-selftest.sh`, 4 саботажа). Входы собраны:
+  UTF-8 кириллица-греп; TOOLCHAIN.md под две среды (факты Ti-Main выше; ti-kubuntu: `~/Android/Sdk`,
+  `~/jdks/jdk-21.0.13.1+2` + `org.gradle.java.installations.paths`); гейт ловит `warning:` компилятора,
+  JVM/Gradle `WARNING:` игнорирует; тесты 0 → «тесты не запускались»; прогон гейта на чистом клоне +
+  чистом `GRADLE_USER_HOME`. Карточки раунда: `.agent/rounds/S1-b/`.
