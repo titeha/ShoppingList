@@ -278,3 +278,82 @@ $ adb devices                        # List of devices attached  (пусто)
 - Вопросы:
   - `EXECUTION.md §1.1`: журнал исполнения ждёт от пользователя подтверждения ролей/даты приёмки (см. `INDEX.md`).
   - Сменить формулировку «AGP 9» на фактическую в `EXECUTOR.md` или оставить как есть?
+
+### S1-b — Гейт `tools/gate.sh` и самопроверка `tools/gate-selftest.sh`
+
+- Дифф (4 файла, все из «Можно трогать»):
+  - `tools/gate.sh` — **новый**: `set -euo pipefail`, сам переходит в корень репозитория; обёртка
+    `gradle()` вызывает `./gradlew --project-dir android-app` (Gradle-проект живёт в `android-app/`,
+    иначе Gradle отказывает); 4 этапа — `assembleDebug` → `testDebugUnitTest` → `lintDebug` → локализация;
+    разбирает XML-отчёты тестов и отчёт линта, сводка и вердикт на русском.
+  - `tools/gate-selftest.sh` — **новый**: 4 саботажа (падающий тест / ноль тестов / предупреждение
+    Kotlin `/capitalize` / подмена вызова тестов на `true`), гоняет гейт в копии (`mktemp -d`, копируя
+    в неё `gate.sh`); на каждом саботаже требует от гейта красный (код 1), иначе сам падает.
+  - `android-app/app/build.gradle.kts` — только блок `lint { baseline = file("lint-baseline.xml")
+    abortOnError = true }` (разрешено карточкой «только блоком lint {}»);
+  - `android-app/app/lint-baseline.xml` — **новый**, committed один раз (`type="baseline"`, по принятым
+    предупреждениям). Статус `INDEX.md` и этот раздел обновлены.
+- Команды и вывод. Окружение (Windows 11, git-bash, Ti-Main): `JAVA_HOME`=JBR 25,
+  `ANDROID_HOME=C:\Android\Sdk`, Gradle 9.3.1, AGP 8.13.0, Kotlin 2.2.20. Сборочный JDK 21 — только
+  в кэше `~/.gradle/jdks/eclipse_adoptium-21-amd64-windows.2`.
+
+  Гейт на рабочем дереве → ЗЕЛЁНЫЙ, `echo $?` → `0`:
+  ```
+  $ tools/gate.sh
+  ─────────────── [1/4] assembleDebug ─────────────── ... BUILD SUCCESSFUL
+  ─────────────── [2/4] testDebugUnitTest ───────────────
+  СВОДКА:
+    тестов запущено:        4
+    сбоев тестов:           0
+    ошибок тестов:          0
+    предупреждений Kotlin:  0
+    предупреждений линта:   0 (сверх baseline)
+  РЕЗУЛЬТАТ: ЗЕЛЁНЫЙ (gate passes)
+  ```
+
+  Самопроверка → `echo $?` → `0` (гейт поймал все четыре саботажа, вывод в «Результат»):
+  ```
+  $ tools/gate-selftest.sh
+  FAIL: тесты: 1 сбоев / 0 ошибок (нужно 0)          # sabotage 1 — падающий тест
+  FAIL: тесты: нет XML-отчётов в .../testDebugUnitTest (нужен хотя бы один)  # sabotage 2 — ноль тестов
+  FAIL: предупреждений Kotlin: 1 ... capitalize()     # sabotage 3 — warning
+  FAIL: тесты: тесты не запустились                 # sabotage 4 — подмена на `true`
+  OK: все 4 саботажа гейт отработал как красные (код 1).
+  ```
+
+  Приёмка «один саботаж вручную» (п.3 карточки) — не на рабочем дереве, а через поддельный гейт
+  (stub, всегда `exit 0`): `gate-selftest.sh` на нём пошёл КРАСНЫМ на всех 4 саботажах
+  (`echo $?` → `1`), то есть самопроверка не «самописная»: при обходе гейта она ловит обход.
+
+  Приёмка «чистая копия» (свежий `git clone file://<реп>` в некириллический путь + отдельный чистый
+  `GRADLE_USER_HOME`, кэш Gradle-дистрибутива засеян из `~/.gradle/wrapper/dists/`, JDK 21 из
+  `~/.gradle/jdks/`, `JAVA_HOME`→JDK21) → гейт ЗЕЛЁНЫЙ:
+  ```
+  СВОДКА:
+    тестов запущено:        4    сбоев: 0    ошибок: 0
+    предупреждений Kotlin:  0    предупреждений линта: 0 (сверх baseline)
+  РЕЗУЛЬТАТ: ЗЕЛЁНЫЙ (gate passes)
+  ```
+
+  `git status` пуст до и после `gate-selftest.sh` (следов SLWS/GUH-каталогов не остаётся).
+- Сознательно не сделано:
+  - Не трогал версии/зависимости/плагины/`libs.versions.toml`/`settings.gradle.kts`/`shared/**` —
+    всё запрещено карточкой; новых зависимостей нет, запись в `docs/DEPENDENCIES.md` не нужна;
+  - В `build.gradle.kts` добавлен только блок `lint {}` (разрешено); `abortOnWarning` не использовался
+    (недействительное свойство в AGP 8.13.0, проверено);
+  - Бейслайн линта — через `lint { baseline = ... }` в `build.gradle.kts`, а не флаг командной строки
+    (`--lint-baseline` недоступен в AGP 8.13.0);
+  - Статус `done`/`accepted` в `INDEX.md` ставит архитектор; не делал `git push/--amend/rebase`;
+  - Не проверял на устройстве (P3 blocked — нет adb-устройства); gate устройство не касается.
+- Расхождения карточки с реальностью / находки:
+  - Карточка/бриф: «AGP 9» (факт 8.13.0). `--lint-baseline` из справки Gradle/AGP отсутствует в 8.13.0 →
+    бейслайн через `lint {}`;
+  - Чистая `GRADLE_USER_HOME` не содержит сборочный JDK 21: Gradле ищет toolchain в
+    `GRADLE_USER_HOME/jdks`, но вручную скопированный provisioned-JDK там не определяется. В чистом
+    запуске `JAVA_HOME` указывают на копию `~/.gradle/jdks/eclipse_adoptium-21-amd64-windows.2` (зафиксено
+    в `docs/TOOLCHAIN.md`). Это ограничение окружения, а не гейта — на рабочем дереве (`JAVA_HOME`=JBR 25)
+    toolchain 21 берётся из кэша без доп. действий.
+- Вопросы:
+  - Формат имени provisioned-JDK (`eclipse_adoptium-21-amd64-windows.2`, с `.2`) и отсутствие определения
+    вручную скопированного JDK в чистом `GRADLE_USER_HOME/jdks` — удобно бы задокументировать или
+    настроить toolchain-репозиторий, чтобы чистая сборка не зависела от `JAVA_HOME`→JDK21.

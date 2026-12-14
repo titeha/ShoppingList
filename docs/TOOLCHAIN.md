@@ -31,6 +31,12 @@
 
 - JDK: Android Studio **jbr**, версия **25.0.3**. Переменная `JAVA_HOME`.
   Kotlin-цель `jvmTarget = 21`; AGP требует JDK 21+, поэтому jbr 25.0.3 подходит.
+- Сборочный JDK 21 (инструментальный инструмент Gradle, `languageVersion=21`): только в кэше
+  `~/.gradle/jdks/eclipse_adoptium-21-amd64-windows.2` (выдан как provisioned toolchain). Он же
+  копируется в чистый `GRADLE_USER_HOME` при приёмке «чистая копия» (см. ниже). Если в чистом
+  окружении JDK 21 недоступен и репозиторий toolchain не настроен — сборка падает с
+  `Cannot find a Java installation matching {languageVersion=21}`; тогда `JAVA_HOME` чистого запуска
+  указывают на копию этого JDK.
 - Android SDK (`ANDROID_HOME`):
   - Platforms: `android-36` (compile/targetSdk 36, minSdk 26), дополнительно `android-37.0`.
   - Build-tools: `35.0.0`, `36.0.0`, `37.0.0`.
@@ -66,6 +72,31 @@ export GRADLE_USER_HOME="%USERPROFILE%\.gradle"
 ```
 
 Работать нужно из `android-app/`, источники кода — `app/src/main/...` (не `android-app/app/...`).
+
+## Гейт проверки
+
+`tools/gate.sh` — единая точка проверки: `assembleDebug` → `testDebugUnitTest` → `lintDebug` с
+`abortOnError=true` (сверх committed-бейслайна `android-app/app/lint-baseline.xml`), затем проверка
+кириллицы в строках кода. Разбирает XML-отчёты тестов (`app/build/test-results/testDebugUnitTest/TEST-*.xml`)
+и отчёт линта (`build/reports/lint-results-debug.xml`). Код возврата: `0` — зелёное, `1` — неудача.
+Gradle-проект живёт в `android-app/`, поэтому гейт вызывает обёрткой с `--project-dir` (иначе Gradle
+отказывает: «does not contain a Gradle build»). Лог и сводка — на русском, без иероглифов.
+
+```bash
+# Проверка рабочего дерева: сборка + тесты + линт + локализация
+tools/gate.sh
+echo $?            # -> 0 (зелёное)
+
+# Самопроверка гейта: 4 саботажа (падающий тест / ноль тестов / предупреждение Kotlin /
+# подмена вызова тестов на `true`). На каждом гейт должен вернуть красный (код 1).
+# Работает в копии (`mktemp -d`), рабочее дерево не трогает.
+tools/gate-selftest.sh
+echo $?            # -> 0 (гейт поймал все 4 саботажа)
+```
+
+Приёмка «чистая копия» (карточка S1-b): свежий `git clone file://<реп>` в некириллический путь +
+отдельный чистый `GRADLE_USER_HOME`. Кэш Gradle-дистрибутива можно засеять из
+`~/.gradle/wrapper/dists/`, JDK 21 — из `~/.gradle/jdks/` (см. выше); кэш сборки при этом свежий.
 
 ## Проверка окружения
 
