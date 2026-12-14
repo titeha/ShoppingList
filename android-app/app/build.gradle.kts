@@ -34,6 +34,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+
+    // Бейслайн линта: осознанно принятые предупреждения (карточка M0-S1, шаг 5).
+    // Создаётся один раз и коммитится; в нём — только принятые предупреждения.
+    lint {
+        baseline = file("lint-baseline.xml")
+        abortOnError = true
+    }
 }
 
 kotlin {
